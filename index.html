@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Homebase · 2026</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; }
+    .spin { animation: spin 1s linear infinite; display: inline-block; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: white; border-radius: 14px; padding: 28px; width: 480px; max-width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── CONFIGURATION ─────────────────────────────────────────────────────────────
+const SCRIPT_URL         = "";  // Paste deployed Apps Script URL here after setup
+const DASHBOARD_URL      = "https://app.periscopedata.com/shared/4215281a-2b27-40d3-aad5-8933c785465c?";
+const CUSTOM_CONTENT_URL = "https://app.periscopedata.com/shared/255772c0-6ab7-4ef1-914f-0955934aff10?";
+const CLIENT_NAME        = "Bisnow Client";
+const TODAY              = new Date();
+
+// ── PRODUCTS ──────────────────────────────────────────────────────────────────
+const INITIAL_PRODUCTS = [
+  { id:11529660, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-01-13", notes:"The Village @ Seven Pines" },
+  { id:11529644, name:"DC Rundown — Takeover",              type:"Digital",        pub:"Washington DC",    date:"2026-01-16", notes:"" },
+  { id:11529453, name:"New York Morning Brief — Takeover",  type:"Digital",        pub:"New York",         date:"2026-01-22", notes:"" },
+  { id:11529441, name:"Boston Morning Brief — Takeover",    type:"Digital",        pub:"Boston",           date:"2026-01-27", notes:"" },
+  { id:11529664, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-02-09", notes:"Ellis Center" },
+  { id:11529442, name:"Boston Morning Brief — Takeover",    type:"Digital",        pub:"Boston",           date:"2026-02-10", notes:"" },
+  { id:11529645, name:"DC Rundown — Takeover",              type:"Digital",        pub:"Washington DC",    date:"2026-02-13", notes:"" },
+  { id:11529436, name:"New York Morning Brief — Takeover",  type:"Digital",        pub:"New York",         date:"2026-02-16", notes:"" },
+  { id:11529443, name:"Boston Morning Brief — Takeover",    type:"Digital",        pub:"Boston",           date:"2026-02-17", notes:"" },
+  { id:11529646, name:"DC Rundown — Takeover",              type:"Digital",        pub:"Washington DC",    date:"2026-02-27", notes:"" },
+  { id:11529456, name:"Studio B — Custom Content Article",  type:"Custom Content", pub:"Studio B", date:"2026-03-02", notes:"" },
+  { id:11529444, name:"Boston Morning Brief — Takeover",    type:"Digital",        pub:"Boston",           date:"2026-03-03", notes:"" },
+  { id:11529647, name:"DC Rundown — Takeover",              type:"Digital",        pub:"Washington DC",    date:"2026-03-13", notes:"" },
+  { id:11529440, name:"New York Morning Brief — Takeover",  type:"Digital",        pub:"New York",         date:"2026-03-19", notes:"" },
+  { id:11529470, name:"Chicago Morning Brief — Takeover",   type:"Digital",        pub:"Chicago",          date:"2026-03-24", notes:"" },
+  { id:11529677, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-04-06", notes:"Lonetree" },
+  { id:11529471, name:"Chicago Morning Brief — Takeover",   type:"Digital",        pub:"Chicago",          date:"2026-04-14", notes:"" },
+  { id:11529476, name:"Cincinnati Top Ten — Takeover",      type:"Digital",        pub:"Cincinnati",       date:"2026-04-17", notes:"" },
+  { id:11529472, name:"Chicago Morning Brief — Takeover",   type:"Digital",        pub:"Chicago",          date:"2026-04-28", notes:"" },
+  { id:11529669, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-05-04", notes:"Beaumont" },
+  { id:11529475, name:"Cincinnati Top Ten — Takeover",      type:"Digital",        pub:"Cincinnati",       date:"2026-05-08", notes:"" },
+  { id:11529477, name:"Studio B — Custom Content Article",  type:"Custom Content", pub:"Studio B", date:"2026-05-12", notes:"" },
+  { id:11529473, name:"Chicago Morning Brief — Takeover",   type:"Digital",        pub:"Chicago",          date:"2026-05-12", notes:"" },
+  { id:11529474, name:"Chicago Morning Brief — Takeover",   type:"Digital",        pub:"Chicago",          date:"2026-05-19", notes:"" },
+  { id:11529667, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-06-08", notes:"Ellis Center" },
+  { id:11529502, name:"Pacific Northwest Morning Brief — Takeover", type:"Digital", pub:"Pacific Northwest", date:"2026-06-09", notes:"" },
+  { id:11529503, name:"Pacific Northwest Morning Brief — Takeover", type:"Digital", pub:"Pacific Northwest", date:"2026-07-07", notes:"" },
+  { id:11529504, name:"Pacific Northwest Morning Brief — Takeover", type:"Digital", pub:"Pacific Northwest", date:"2026-07-28", notes:"" },
+  { id:11529511, name:"Studio B — Custom Content Article",  type:"Custom Content", pub:"Studio B", date:"2026-08-03", notes:"" },
+  { id:11529688, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-08-10", notes:"Culver Public Market" },
+  { id:11529505, name:"Pacific Northwest Morning Brief — Takeover", type:"Digital", pub:"Pacific Northwest", date:"2026-08-11", notes:"" },
+  { id:11529551, name:"San Diego Top Ten — Takeover",       type:"Digital",        pub:"San Diego",         date:"2026-08-14", notes:"" },
+  { id:11529555, name:"SoCal Morning Brief — Takeover",     type:"Digital",        pub:"SoCal",             date:"2026-08-18", notes:"" },
+  { id:11529540, name:"Bay Area Morning Brief — Takeover",  type:"Digital",        pub:"Bay Area",          date:"2026-08-19", notes:"" },
+  { id:11529556, name:"SoCal Morning Brief — Takeover",     type:"Digital",        pub:"SoCal",             date:"2026-09-01", notes:"" },
+  { id:11529544, name:"Bay Area Morning Brief — Takeover",  type:"Digital",        pub:"Bay Area",          date:"2026-09-02", notes:"" },
+  { id:11529552, name:"San Diego Top Ten — Takeover",       type:"Digital",        pub:"San Diego",         date:"2026-09-04", notes:"" },
+  { id:11529557, name:"SoCal Morning Brief — Takeover",     type:"Digital",        pub:"SoCal",             date:"2026-09-15", notes:"" },
+  { id:11529548, name:"Bay Area Morning Brief — Takeover",  type:"Digital",        pub:"Bay Area",          date:"2026-09-30", notes:"" },
+  { id:11529553, name:"San Diego Top Ten — Takeover",       type:"Digital",        pub:"San Diego",         date:"2026-10-02", notes:"" },
+  { id:11529675, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-10-05", notes:"Beaumont" },
+  { id:11529662, name:"Studio B — Leasing Profile Article", type:"Custom Content", pub:"Studio B", date:"2026-10-05", notes:"The Village @ Seven Pines" },
+  { id:11529565, name:"Studio B — Custom Content Article",  type:"Custom Content", pub:"Studio B", date:"2026-10-12", notes:"" },
+  { id:11529558, name:"SoCal Morning Brief — Takeover",     type:"Digital",        pub:"SoCal",             date:"2026-10-13", notes:"" },
+  { id:11529554, name:"San Diego Top Ten — Takeover",       type:"Digital",        pub:"San Diego",         date:"2026-10-23", notes:"" },
+  { id:11529550, name:"Bay Area Morning Brief — Takeover",  type:"Digital",        pub:"Bay Area",          date:"2026-10-28", notes:"" },
+  { id:11529587, name:"Raleigh/Durham Morning Brief — Takeover", type:"Digital",   pub:"Raleigh/Durham",    date:"2026-11-03", notes:"" },
+  { id:11529583, name:"South Florida Morning Brief — Takeover",  type:"Digital",   pub:"South Florida",     date:"2026-11-04", notes:"" },
+  { id:11529579, name:"Atlanta Morning Brief — Takeover",   type:"Digital",        pub:"Atlanta",           date:"2026-11-10", notes:"" },
+  { id:11529584, name:"South Florida Morning Brief — Takeover",  type:"Digital",   pub:"South Florida",     date:"2026-11-17", notes:"" },
+  { id:11529581, name:"Atlanta Morning Brief — Takeover",   type:"Digital",        pub:"Atlanta",           date:"2026-11-19", notes:"" },
+  { id:11529588, name:"Raleigh/Durham Morning Brief — Takeover", type:"Digital",   pub:"Raleigh/Durham",    date:"2026-11-24", notes:"" },
+  { id:11529585, name:"South Florida Morning Brief — Takeover",  type:"Digital",   pub:"South Florida",     date:"2026-11-30", notes:"" },
+  { id:11529593, name:"Studio B — Custom Content Article",  type:"Custom Content", pub:"Studio B", date:"2026-12-01", notes:"" },
+  { id:11529582, name:"Atlanta Morning Brief — Takeover",   type:"Digital",        pub:"Atlanta",           date:"2026-12-03", notes:"" },
+  { id:11529586, name:"South Florida Morning Brief — Takeover",  type:"Digital",   pub:"South Florida",     date:"2026-12-10", notes:"" },
+  { id:11529580, name:"Atlanta Morning Brief — Takeover",   type:"Digital",        pub:"Atlanta",           date:"2026-12-15", notes:"" },
+  { id:11529589, name:"Raleigh/Durham Morning Brief — Takeover", type:"Digital",   pub:"Raleigh/Durham",    date:"2026-12-15", notes:"" },
+];
+
+// ── FLAGS ─────────────────────────────────────────────────────────────────────
+const HAS_DASHBOARD      = INITIAL_PRODUCTS.some(p => p.type === "Digital") || !!DASHBOARD_URL;
+const HAS_CUSTOM_CONTENT = INITIAL_PRODUCTS.some(p => p.type === "Custom Content") || !!CUSTOM_CONTENT_URL;
+const HAS_ATTENDEES      = INITIAL_PRODUCTS.some(p => p.type === "Event");
+
+// ── UTILITIES ─────────────────────────────────────────────────────────────────
+const normalizeDate = (val) => {
+  if (!val) return "";
+  if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+  const d = new Date(val);
+  if (isNaN(d)) return "";
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}-${String(d.getUTCDate()).padStart(2,"0")}`;
+};
+
+const getStatus = (dateStr) => new Date(normalizeDate(dateStr)+"T12:00:00") < TODAY ? "past" : "upcoming";
+
+const fmt = (dateStr) => {
+  const norm = normalizeDate(dateStr);
+  if (!norm) return "—";
+  return new Date(norm+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
+};
+
+const TYPE_META = {
+  "Digital":        { pillBg:"#eff6ff", text:"#1d4ed8", dot:"#3b82f6", border:"#bfdbfe" },
+  "Event":          { pillBg:"#f5f3ff", text:"#6d28d9", dot:"#8b5cf6", border:"#ddd6fe" },
+  "Ticket Credits": { pillBg:"#fffbeb", text:"#b45309", dot:"#f59e0b", border:"#fde68a" },
+  "Custom Content": { pillBg:"#f0fdf4", text:"#15803d", dot:"#22c55e", border:"#bbf7d0" },
+};
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const INITIAL_WITH_STATUS = INITIAL_PRODUCTS
+  .map(p => ({...p, status: getStatus(p.date)}))
+  .sort((a,b) => new Date(a.date) - new Date(b.date));
+
+// ── BACKEND ───────────────────────────────────────────────────────────────────
+const iframePost = (payload) => new Promise((resolve) => {
+  if (!SCRIPT_URL) { resolve({success:true}); return; }
+  const iframeId = "hf_"+Date.now();
+  const iframe = document.createElement("iframe");
+  iframe.name = iframeId; iframe.style.display = "none";
+  document.body.appendChild(iframe);
+  const form = document.createElement("form");
+  form.method = "POST"; form.action = SCRIPT_URL; form.target = iframeId;
+  const input = document.createElement("input");
+  input.type = "hidden"; input.name = "payload"; input.value = JSON.stringify(payload);
+  form.appendChild(input); document.body.appendChild(form); form.submit();
+  setTimeout(()=>{ try{document.body.removeChild(iframe);document.body.removeChild(form);}catch(e){} resolve({success:true}); }, 5000);
+  setTimeout(resolve, 2500);
+});
+
+// ── APP ───────────────────────────────────────────────────────────────────────
+function App() {
+  const [allProducts,    setAllProducts]    = useState(INITIAL_WITH_STATUS);
+  const [attendees,      setAttendees]      = useState([]);
+  const [activeTab,      setActiveTab]      = useState("products");
+  const [filter,         setFilter]         = useState("all");
+  const [syncStatus,     setSyncStatus]     = useState("idle");
+  const [showAddModal,   setShowAddModal]   = useState(false);
+  const [newProduct,     setNewProduct]     = useState({name:"",type:"Digital",pub:"",date:"",notes:""});
+  const [editingProduct, setEditingProduct] = useState(null);
+  const fileInputRefs = useRef({});
+
+  const loadFromSheets = () => {
+    if (!SCRIPT_URL) return;
+    setSyncStatus("loading");
+    const cbName = "cb_"+Date.now();
+    window[cbName] = (data) => {
+      delete window[cbName];
+      if (!data.success) { setSyncStatus("error"); return; }
+      const sheetsProds = data.products.map(p => { const date=normalizeDate(p.date); return {...p,date,status:getStatus(date)}; });
+      const sheetsIds = new Set(sheetsProds.map(p=>String(p.id)));
+      const builtIns = INITIAL_WITH_STATUS.filter(p=>!sheetsIds.has(String(p.id)));
+      setAllProducts([...builtIns,...sheetsProds].sort((a,b)=>new Date(a.date)-new Date(b.date)));
+      setAttendees(data.attendees||[]);
+      setSyncStatus("idle");
+    };
+    const s = document.createElement("script");
+    s.src = SCRIPT_URL+"?callback="+cbName;
+    s.onerror = ()=>{ delete window[cbName]; setSyncStatus("error"); };
+    document.head.appendChild(s);
+  };
+
+  useEffect(()=>{ loadFromSheets(); }, []);
+
+  const handleAddProduct = () => {
+    if (!newProduct.name||!newProduct.date) return;
+    const product = {...newProduct, id:Date.now(), status:getStatus(newProduct.date)};
+    setAllProducts(prev=>[...prev,product].sort((a,b)=>new Date(a.date)-new Date(b.date)));
+    setShowAddModal(false);
+    setNewProduct({name:"",type:"Digital",pub:"",date:"",notes:""});
+    if (SCRIPT_URL) { setSyncStatus("saving"); iframePost({action:"addProduct",product}).then(()=>setSyncStatus("idle")).catch(()=>setSyncStatus("error")); }
+  };
+
+  const handleEditSave = () => {
+    if (!editingProduct||!editingProduct.name||!editingProduct.date) return;
+    const updated = {...editingProduct, status:getStatus(editingProduct.date)};
+    setAllProducts(prev=>prev.map(p=>String(p.id)===String(updated.id)?updated:p).sort((a,b)=>new Date(a.date)-new Date(b.date)));
+    setEditingProduct(null);
+    if (SCRIPT_URL) { setSyncStatus("saving"); iframePost({action:"updateProduct",product:updated}).then(()=>setSyncStatus("idle")).catch(()=>setSyncStatus("error")); }
+  };
+
+  const handleDeleteProduct = (id) => {
+    if (!confirm("Delete this product?")) return;
+    setAllProducts(prev=>prev.filter(p=>String(p.id)!==String(id)));
+    setEditingProduct(null);
+    if (SCRIPT_URL) { setSyncStatus("saving"); iframePost({action:"deleteProduct",id}).then(()=>setSyncStatus("idle")).catch(()=>setSyncStatus("error")); }
+  };
+
+  const handleEventUpload = (eventId, eventName, file) => {
+    Papa.parse(file,{header:true,skipEmptyLines:true,complete:({data})=>{
+      const rows = data.map(r=>({
+        firstName:r["First Name"]||r["firstName"]||r["first_name"]||"",
+        lastName: r["Last Name"] ||r["lastName"] ||r["last_name"] ||"",
+        company:  r["Company"]   ||r["company"]  ||"",
+        title:    r["Title"]     ||r["title"]    ||"",
+      }));
+      setAttendees(prev=>[...prev.filter(a=>(a.event||"").toLowerCase()!==eventName.toLowerCase()),...rows.map(r=>({event:eventName,...r}))]);
+      if (!SCRIPT_URL) return;
+      setSyncStatus("saving");
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify({action:"clearEventAttendees",event:eventName}))));
+      const s = document.createElement("script");
+      s.src = SCRIPT_URL+"?data="+encoded;
+      s.onload = s.onerror = ()=>{
+        document.head.removeChild(s);
+        const CHUNK=50; const chunks=[];
+        for (let i=0;i<rows.length;i+=CHUNK) chunks.push(rows.slice(i,i+CHUNK));
+        chunks.reduce((p,chunk)=>p.then(()=>{
+          const enc2=btoa(unescape(encodeURIComponent(JSON.stringify({action:"appendAttendeesChunk",event:eventName,rows:chunk}))));
+          return new Promise(res=>{ const s2=document.createElement("script"); s2.src=SCRIPT_URL+"?data="+enc2; s2.onload=s2.onerror=()=>{document.head.removeChild(s2);res();}; document.head.appendChild(s2); });
+        }),Promise.resolve()).then(()=>setSyncStatus("idle"));
+      };
+      document.head.appendChild(s);
+    }});
+  };
+
+  const downloadAttendees = (eventName) => {
+    const rows = attendees.filter(a=>(a.event||"").toLowerCase()===eventName.toLowerCase());
+    const csv = ["First Name,Last Name,Company,Title",...rows.map(r=>`"${r.firstName}","${r.lastName}","${r.company}","${r.title}"`)].join("\n");
+    const blob = new Blob([csv],{type:"text/csv"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href=url; a.download=eventName.replace(/[^a-z0-9]/gi,"_")+"_attendees.csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  };
+
+  const filtered   = allProducts.filter(p=>filter==="all"?true:filter==="upcoming"?p.status==="upcoming":p.status==="past");
+  const completed  = allProducts.filter(p=>p.status==="past").length;
+  const upcoming   = allProducts.filter(p=>p.status==="upcoming").length;
+  const grouped    = {};
+  filtered.forEach(p=>{ if(!grouped[p.type]) grouped[p.type]=[]; grouped[p.type].push(p); });
+
+  const tabs = [
+    {id:"products",      label:"Products"},
+    {id:"timeline",      label:"Timeline"},
+    ...(HAS_DASHBOARD      ? [{id:"dashboard",    label:"Dashboard"}]      : []),
+    ...(HAS_CUSTOM_CONTENT ? [{id:"customcontent", label:"Custom Content"}] : []),
+    ...(HAS_ATTENDEES      ? [{id:"attendees",     label:"Attendees"}]      : []),
+  ];
+
+  const SyncChip = () => {
+    if (syncStatus==="idle")    return null;
+    if (syncStatus==="loading") return <span style={{fontSize:12,color:"#93c5fd",display:"flex",alignItems:"center",gap:4}}><span className="spin">↻</span> Loading…</span>;
+    if (syncStatus==="saving")  return <span style={{fontSize:12,color:"#93c5fd",display:"flex",alignItems:"center",gap:4}}><span className="spin">↻</span> Saving…</span>;
+    if (syncStatus==="error")   return <span style={{fontSize:12,color:"#f87171"}}>⚠ Sync error</span>;
+    return null;
+  };
+
+  const inputCls = "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
+  const labelCls = "block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1";
+
+  const S = {
+    card: {background:"#fff",borderRadius:12,boxShadow:"0 1px 4px rgba(0,0,0,0.06)",border:"1px solid #f1f5f9"},
+    btn:  (bg,color) => ({padding:"8px 18px",background:bg,color,borderRadius:8,fontSize:13,fontWeight:600,border:"none",cursor:"pointer"}),
+  };
+
+  return (
+    <div style={{minHeight:"100vh",background:"#f1f5f9"}}>
+
+      {/* HEADER */}
+      <div style={{background:"#0A1628"}}>
+        <div style={{maxWidth:1200,margin:"0 auto",padding:"20px 24px 0"}}>
+          <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:20}}>
+            <div>
+              <div style={{color:"#60a5fa",fontSize:11,fontWeight:700,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:4}}>Bisnow Client Hub · 2026</div>
+              <div style={{color:"#fff",fontSize:26,fontWeight:800,lineHeight:1.1}}>{CLIENT_NAME}</div>
+              <div style={{color:"#94a3b8",fontSize:13,marginTop:4,display:"flex",alignItems:"center",gap:12}}>
+                Campaign Progress Overview <SyncChip />
+              </div>
+            </div>
+            <div style={{display:"flex",gap:28}}>
+              {[["Total",allProducts.length,"#fff"],["Completed",completed,"#4ade80"],["Upcoming",upcoming,"#60a5fa"]].map(([label,val,color])=>(
+                <div key={label} style={{textAlign:"center"}}>
+                  <div style={{color,fontSize:28,fontWeight:800,lineHeight:1}}>{val}</div>
+                  <div style={{color:"#94a3b8",fontSize:11,marginTop:2}}>{label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{display:"flex",borderBottom:"1px solid #1e3a5f"}}>
+            {tabs.map(t=>(
+              <button key={t.id} onClick={()=>setActiveTab(t.id)} style={{
+                padding:"10px 18px",fontSize:13,fontWeight:500,border:"none",background:"none",cursor:"pointer",
+                color:activeTab===t.id?"#fff":"#64748b",
+                borderBottom:activeTab===t.id?"2px solid #fff":"2px solid transparent",
+                transition:"all 0.15s"
+              }}>{t.label}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* CONTENT */}
+      <div style={{maxWidth:1200,margin:"0 auto",padding:"24px 16px"}}>
+
+        {/* ── PRODUCTS ── */}
+        {activeTab==="products" && (
+          <div>
+            <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:20}}>
+              <div style={{display:"flex",gap:8}}>
+                {[["all","All"],["upcoming","Upcoming"],["past","Completed"]].map(([val,label])=>(
+                  <button key={val} onClick={()=>setFilter(val)} style={{
+                    padding:"7px 16px",borderRadius:999,fontSize:13,fontWeight:500,cursor:"pointer",border:"none",transition:"all 0.15s",
+                    background:filter===val?"#2563eb":"#fff",
+                    color:filter===val?"#fff":"#475569",
+                    boxShadow:filter===val?"none":"0 1px 3px rgba(0,0,0,0.08)",
+                  }}>{label}</button>
+                ))}
+              </div>
+              <button onClick={()=>setShowAddModal(true)} style={S.btn("#2563eb","#fff")}>+ Add Product</button>
+            </div>
+
+            {Object.entries(grouped).sort(([a],[b])=>a.localeCompare(b)).map(([type,prods])=>{
+              const meta = TYPE_META[type]||TYPE_META["Digital"];
+              return (
+                <div key={type} style={{...S.card,marginBottom:16,overflow:"hidden"}}>
+                  <div style={{background:meta.pillBg,borderBottom:`1px solid ${meta.border}`,padding:"10px 20px",display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{width:10,height:10,borderRadius:"50%",background:meta.dot,display:"inline-block",flexShrink:0}}></span>
+                    <span style={{fontWeight:700,fontSize:13,color:meta.text}}>{type}</span>
+                    <span style={{marginLeft:"auto",fontSize:12,color:meta.text,opacity:0.7}}>{prods.length} item{prods.length!==1?"s":""}</span>
+                  </div>
+                  <div style={{overflowX:"auto"}}>
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+                      <thead>
+                        <tr style={{background:"#f8fafc"}}>
+                          {["Date","Product","Market","Status",""].map((h,i)=>(
+                            <th key={i} style={{padding:"9px 18px",textAlign:"left",fontSize:11,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap"}}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {prods.map(p=>(
+                          <tr key={p.id} style={{borderTop:"1px solid #f1f5f9",opacity:p.status==="past"?0.6:1}}
+                            onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
+                            onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                            <td style={{padding:"12px 18px",color:"#334155",fontWeight:500,whiteSpace:"nowrap"}}>{fmt(p.date)}</td>
+                            <td style={{padding:"12px 18px",color:"#334155"}}>
+                              <div>{p.name}</div>
+                              {p.notes && <div style={{fontSize:11,color:"#94a3b8",marginTop:2}}>{p.notes}</div>}
+                            </td>
+                            <td style={{padding:"12px 18px",color:"#64748b",whiteSpace:"nowrap"}}>{p.pub||"—"}</td>
+                            <td style={{padding:"12px 18px"}}>
+                              {p.status==="past"
+                                ? <span style={{padding:"3px 10px",background:"#f1f5f9",color:"#64748b",borderRadius:999,fontSize:11,fontWeight:500}}>Completed</span>
+                                : <span style={{padding:"3px 10px",background:"#dbeafe",color:"#1d4ed8",borderRadius:999,fontSize:11,fontWeight:500}}>Upcoming</span>}
+                            </td>
+                            <td style={{padding:"12px 18px"}}>
+                              <button onClick={()=>setEditingProduct({...p})} title="Edit"
+                                style={{background:"none",border:"none",cursor:"pointer",fontSize:14,color:"#94a3b8",lineHeight:1}}
+                                onMouseEnter={e=>e.currentTarget.style.color="#2563eb"}
+                                onMouseLeave={e=>e.currentTarget.style.color="#94a3b8"}>✏️</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ── TIMELINE ── */}
+        {activeTab==="timeline" && (
+          <div>
+            <div style={{...S.card,padding:"14px 20px",marginBottom:20,display:"flex",flexWrap:"wrap",gap:16,alignItems:"center"}}>
+              <span style={{fontSize:11,fontWeight:700,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.08em"}}>Legend</span>
+              {Object.entries(TYPE_META).filter(([t])=>allProducts.some(p=>p.type===t)).map(([type,meta])=>(
+                <div key={type} style={{display:"flex",alignItems:"center",gap:6,fontSize:13,color:"#334155"}}>
+                  <span style={{width:10,height:10,borderRadius:"50%",background:meta.dot,display:"inline-block"}}></span>{type}
+                </div>
+              ))}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(210px, 1fr))",gap:14}}>
+              {MONTHS.map((month,mi)=>{
+                const monthProds = allProducts.filter(p=>{
+                  const norm=normalizeDate(p.date); if(!norm) return false;
+                  const d=new Date(norm+"T12:00:00"); return d.getFullYear()===2026&&d.getMonth()===mi;
+                });
+                const isPast = new Date(2026,mi+1,0) < TODAY;
+                return (
+                  <div key={month} style={{...S.card,padding:"14px 16px",opacity:isPast?0.65:1}}>
+                    <div style={{fontWeight:700,fontSize:13,color:"#0f172a",marginBottom:8,paddingBottom:6,borderBottom:"1px solid #f1f5f9"}}>{month} 2026</div>
+                    {monthProds.length===0
+                      ? <div style={{color:"#cbd5e1",fontSize:12}}>No items</div>
+                      : <div style={{display:"flex",flexDirection:"column",gap:5}}>
+                          {monthProds.map(p=>{
+                            const meta=TYPE_META[p.type]||TYPE_META["Digital"];
+                            return (
+                              <div key={p.id} style={{display:"flex",alignItems:"flex-start",gap:7}}>
+                                <span style={{width:8,height:8,borderRadius:"50%",background:meta.dot,display:"inline-block",flexShrink:0,marginTop:3}}></span>
+                                <span style={{fontSize:11,color:"#475569",lineHeight:1.45}}>{fmt(p.date)} — {p.name}{p.notes?` (${p.notes})`:""}</span>
+                              </div>
+                            );
+                          })}
+                        </div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ── DASHBOARD ── */}
+        {HAS_DASHBOARD && activeTab==="dashboard" && (
+          <div>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+              <h2 style={{margin:0,fontSize:16,fontWeight:700,color:"#0f172a"}}>Digital Ad Performance</h2>
+              {DASHBOARD_URL && <a href={DASHBOARD_URL} target="_blank" rel="noreferrer" style={{fontSize:13,color:"#2563eb",textDecoration:"none"}}>Open Full Dashboard ↗</a>}
+            </div>
+            {DASHBOARD_URL
+              ? <div style={{height:"calc(100vh - 220px)",minHeight:400}}>
+                  <iframe src={DASHBOARD_URL} style={{width:"100%",height:"100%",border:"none",borderRadius:12,boxShadow:"0 2px 12px rgba(0,0,0,0.08)"}} title="Campaign Dashboard" />
+                </div>
+              : <div style={{...S.card,padding:40,textAlign:"center",color:"#94a3b8",fontSize:14}}>
+                  No dashboard URL configured. Add it to <code style={{background:"#f1f5f9",padding:"2px 6px",borderRadius:4}}>DASHBOARD_URL</code> at the top of this file.
+                </div>}
+          </div>
+        )}
+
+        {/* ── CUSTOM CONTENT ── */}
+        {HAS_CUSTOM_CONTENT && activeTab==="customcontent" && (
+          <div>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+              <h2 style={{margin:0,fontSize:16,fontWeight:700,color:"#0f172a"}}>Custom Content Performance</h2>
+              {CUSTOM_CONTENT_URL && <a href={CUSTOM_CONTENT_URL} target="_blank" rel="noreferrer" style={{fontSize:13,color:"#2563eb",textDecoration:"none"}}>Open Full Dashboard ↗</a>}
+            </div>
+            {CUSTOM_CONTENT_URL
+              ? <div style={{height:"calc(100vh - 220px)",minHeight:400}}>
+                  <iframe src={CUSTOM_CONTENT_URL} style={{width:"100%",height:"100%",border:"none",borderRadius:12,boxShadow:"0 2px 12px rgba(0,0,0,0.08)"}} title="Custom Content Dashboard" />
+                </div>
+              : <div style={{...S.card,padding:40,textAlign:"center",color:"#94a3b8",fontSize:14}}>
+                  No custom content URL configured. Add it to <code style={{background:"#f1f5f9",padding:"2px 6px",borderRadius:4}}>CUSTOM_CONTENT_URL</code> at the top of this file.
+                </div>}
+          </div>
+        )}
+
+        {/* ── ATTENDEES ── */}
+        {HAS_ATTENDEES && activeTab==="attendees" && (
+          <div>
+            {allProducts.filter(p=>p.type==="Event").sort((a,b)=>new Date(a.date)-new Date(b.date)).map(event=>{
+              const eventAttendees = attendees.filter(a=>(a.event||"").toLowerCase()===event.name.toLowerCase());
+              return (
+                <div key={event.id} style={{...S.card,marginBottom:16,overflow:"hidden"}}>
+                  <div style={{padding:"14px 20px",borderBottom:"1px solid #f1f5f9",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:10}}>
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <span style={{width:10,height:10,borderRadius:"50%",background:event.status==="past"?"#94a3b8":"#8b5cf6",display:"inline-block",flexShrink:0}}></span>
+                      <div>
+                        <div style={{fontWeight:700,fontSize:14,color:"#0f172a"}}>{event.name}</div>
+                        <div style={{fontSize:12,color:"#64748b",marginTop:2}}>{fmt(event.date)}</div>
+                      </div>
+                      <span style={{padding:"2px 10px",background:"#f1f5f9",color:"#475569",borderRadius:999,fontSize:11,fontWeight:600}}>{eventAttendees.length} attendees</span>
+                    </div>
+                    <div style={{display:"flex",gap:8}}>
+                      <button onClick={()=>{ const el=fileInputRefs.current[event.id]; if(el) el.click(); }} style={S.btn("#2563eb","#fff")}>Upload CSV</button>
+                      <input type="file" accept=".csv" style={{display:"none"}} ref={el=>fileInputRefs.current[event.id]=el}
+                        onChange={e=>{ if(e.target.files[0]) handleEventUpload(event.id,event.name,e.target.files[0]); e.target.value=""; }} />
+                      {eventAttendees.length>0 && (
+                        <button onClick={()=>downloadAttendees(event.name)} style={S.btn("#f1f5f9","#334155")}>Download CSV</button>
+                      )}
+                    </div>
+                  </div>
+                  {eventAttendees.length>0 && (
+                    <div style={{maxHeight:320,overflowY:"auto"}}>
+                      <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+                        <thead style={{position:"sticky",top:0,background:"#f8fafc"}}>
+                          <tr>
+                            {["First Name","Last Name","Company","Title"].map(h=>(
+                              <th key={h} style={{padding:"8px 16px",textAlign:"left",fontSize:11,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:"0.06em"}}>{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {eventAttendees.map((a,i)=>(
+                            <tr key={i} style={{borderTop:"1px solid #f1f5f9"}}>
+                              <td style={{padding:"9px 16px",color:"#334155"}}>{a.firstName}</td>
+                              <td style={{padding:"9px 16px",color:"#334155"}}>{a.lastName}</td>
+                              <td style={{padding:"9px 16px",color:"#64748b"}}>{a.company}</td>
+                              <td style={{padding:"9px 16px",color:"#64748b"}}>{a.title}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ── ADD MODAL ── */}
+      {showAddModal && (
+        <div className="modal-overlay" onClick={e=>{ if(e.target===e.currentTarget) setShowAddModal(false); }}>
+          <div className="modal-box">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+              <div style={{fontSize:17,fontWeight:800,color:"#0f172a"}}>Add Product</div>
+              <button onClick={()=>setShowAddModal(false)} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#94a3b8",lineHeight:1}}>×</button>
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:14}}>
+              <div><label className={labelCls}>Product Name *</label><input className={inputCls} value={newProduct.name} onChange={e=>setNewProduct(p=>({...p,name:e.target.value}))} placeholder="e.g. Chicago Morning Brief — Takeover" /></div>
+              <div><label className={labelCls}>Type</label>
+                <select className={inputCls} value={newProduct.type} onChange={e=>setNewProduct(p=>({...p,type:e.target.value}))}>
+                  {Object.keys(TYPE_META).map(t=><option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Market / Publication</label><input className={inputCls} value={newProduct.pub} onChange={e=>setNewProduct(p=>({...p,pub:e.target.value}))} placeholder="e.g. Chicago" /></div>
+              <div><label className={labelCls}>Date *</label><input type="date" className={inputCls} value={newProduct.date} onChange={e=>setNewProduct(p=>({...p,date:e.target.value}))} /></div>
+              <div><label className={labelCls}>Notes</label><input className={inputCls} value={newProduct.notes} onChange={e=>setNewProduct(p=>({...p,notes:e.target.value}))} placeholder="Optional notes" /></div>
+            </div>
+            <div style={{display:"flex",gap:10,marginTop:22}}>
+              <button onClick={handleAddProduct} style={{flex:1,padding:"10px",background:"#2563eb",color:"#fff",borderRadius:8,fontSize:14,fontWeight:600,border:"none",cursor:"pointer"}}>Add Product</button>
+              <button onClick={()=>setShowAddModal(false)} style={{padding:"10px 18px",background:"#f1f5f9",color:"#334155",borderRadius:8,fontSize:14,fontWeight:600,border:"none",cursor:"pointer"}}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── EDIT MODAL ── */}
+      {editingProduct && (
+        <div className="modal-overlay" onClick={e=>{ if(e.target===e.currentTarget) setEditingProduct(null); }}>
+          <div className="modal-box">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+              <div style={{fontSize:17,fontWeight:800,color:"#0f172a"}}>Edit Product</div>
+              <button onClick={()=>setEditingProduct(null)} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#94a3b8",lineHeight:1}}>×</button>
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:14}}>
+              <div><label className={labelCls}>Product Name *</label><input className={inputCls} value={editingProduct.name} onChange={e=>setEditingProduct(p=>({...p,name:e.target.value}))} /></div>
+              <div><label className={labelCls}>Type</label>
+                <select className={inputCls} value={editingProduct.type} onChange={e=>setEditingProduct(p=>({...p,type:e.target.value}))}>
+                  {Object.keys(TYPE_META).map(t=><option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Market / Publication</label><input className={inputCls} value={editingProduct.pub||""} onChange={e=>setEditingProduct(p=>({...p,pub:e.target.value}))} /></div>
+              <div><label className={labelCls}>Date *</label><input type="date" className={inputCls} value={normalizeDate(editingProduct.date)} onChange={e=>setEditingProduct(p=>({...p,date:e.target.value}))} /></div>
+              <div><label className={labelCls}>Notes</label><input className={inputCls} value={editingProduct.notes||""} onChange={e=>setEditingProduct(p=>({...p,notes:e.target.value}))} /></div>
+            </div>
+            <div style={{display:"flex",gap:10,marginTop:22}}>
+              <button onClick={handleEditSave} style={{flex:1,padding:"10px",background:"#2563eb",color:"#fff",borderRadius:8,fontSize:14,fontWeight:600,border:"none",cursor:"pointer"}}>Save Changes</button>
+              <button onClick={()=>handleDeleteProduct(editingProduct.id)} style={{padding:"10px 14px",background:"#fef2f2",color:"#dc2626",borderRadius:8,fontSize:14,fontWeight:600,border:"none",cursor:"pointer"}}>Delete</button>
+              <button onClick={()=>setEditingProduct(null)} style={{padding:"10px 14px",background:"#f1f5f9",color:"#334155",borderRadius:8,fontSize:14,fontWeight:600,border:"none",cursor:"pointer"}}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
